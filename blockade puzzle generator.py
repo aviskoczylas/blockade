@@ -5,14 +5,14 @@ from ortools.sat.python import cp_model
 import random
 import os
 
-num_blocked_cols = 3
-num_starting_pieces = 1
-num_hints = 0
-randomize_parameters = False
+num_blocked_cols = 1
+num_starting_pieces = 0
+num_hints = 3
+randomize_parameters = True
 messages = True
 write_to_file = True
 
-puzzle_num = 61  #only matters if writing to file
+puzzle_num = 98  #only matters if writing to file
 if os.path.exists(f"sample_puzzles/puzzle{puzzle_num}.png") or os.path.exists(f"sample_solutions/sol{puzzle_num}.png"):
     print("Error - path already exists.")
     assert(False)
@@ -47,18 +47,43 @@ with open('blockade_pieces.pkl', 'rb') as file:
 board_rows = 4
 board_cols = 8
 
-#when all solutions are wanted, this class handles callback
 class AllSolutions(cp_model.CpSolverSolutionCallback):
-    def __init__(self, placements, vars):
+    def __init__(self, placements_list, vars_list):
         super().__init__()
-        self.vars = vars
-        self.placements = placements
+        self.vars_list = vars_list
+        self.placements_list = placements_list
         self.num_sols = 0
+        self.var_footprints = {}
+        self.prev_footprints = set()
+        
+        for piece_num, piece_placements in enumerate(self.placements_list):
+            for placement_num, (piece, row, col) in enumerate(piece_placements):
+                occupied_spots = []
+                for piece_row in range(piece.shape[1]):
+                    for piece_col in range(piece.shape[2]):
+                        if any(piece[:, piece_row, piece_col]): 
+                            occupied_spots.append((row + piece_row, col + piece_col))
+                
+                self.var_footprints[(piece_num, placement_num)] = frozenset(occupied_spots)
 
-    def on_solution_callback(self):
-        self.num_sols += 1
-        if self.num_sols > 1:
-            self.StopSearch()
+    def on_solution_callback(self): 
+
+        current_solution_footprints = []
+        for piece_num, piece_vars in enumerate(self.vars_list):
+            for placement_num, var in enumerate(piece_vars):
+                if self.Value(var):
+                    # Get the footprint for this piece's placement
+                    # piecenum is included so swapping two identical pieces is considered distinct
+                    footprint = self.var_footprints[(piece_num, placement_num)]
+                    current_solution_footprints.append((piece_num, footprint))
+                    break #since only one placement can be true anyways
+        solution_footprint = frozenset(current_solution_footprints)
+        # check if this solution is distinct
+        if solution_footprint not in self.prev_footprints:
+            self.prev_footprints.add(solution_footprint)
+            self.num_sols += 1
+            if self.num_sols > 1:
+                self.StopSearch()
 
     def get_num_sols(self):
         return self.num_sols
@@ -269,4 +294,3 @@ while not puzzle_generated:
     else:
         if messages:
             print("No solution found.")
-
