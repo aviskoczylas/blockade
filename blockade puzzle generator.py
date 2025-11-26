@@ -5,14 +5,14 @@ from ortools.sat.python import cp_model
 import random
 import os
 
-num_blocked_cols = 1
-num_starting_pieces = 0
-num_hints = 4
-randomize_parameters = True
+num_blocked_cols = 3
+num_starting_pieces = 1
+num_hints = 0
+randomize_parameters = False
 messages = True
 write_to_file = True
 
-puzzle_num = 40  #only matters if writing to file
+puzzle_num = 61  #only matters if writing to file
 if os.path.exists(f"sample_puzzles/puzzle{puzzle_num}.png") or os.path.exists(f"sample_solutions/sol{puzzle_num}.png"):
     print("Error - path already exists.")
     assert(False)
